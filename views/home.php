@@ -22,6 +22,11 @@ $recentTxs = lx_mempool_recent($net);
 $supply    = lx_supply_info($net);
 $dist      = lx_mining_distribution($net);   // mempool.space-style pool snapshot for the home
 $mwebTot   = lx_mweb_enabled($net) ? lx_mweb_peg_totals($net) : null;
+try {
+    $pqs = lx_pq_schedule($net);             // null until the node has a PQHeight set
+} catch (Throwable $e) {
+    $pqs = null;
+}
 
 // Mempool congestion bars. The raw histogram is 0.1-sat/vB resolution (dozens of
 // bands -> a very long card), so aggregate to whole-sat/vB bands and keep the ~10
@@ -91,6 +96,19 @@ $ltcPriceStr = $ltcPriceNow !== null ? $priceSym . number_format($ltcPriceNow, $
     </div>
   </div>
 </div>
+
+<?php if ($pqs): $pqCur = $pqs['current']; $pqNext = $pqs['next']; ?>
+<div class="card" id="pq-stage">
+  <div class="card-h"><span><?= lx_icon('shield') ?>Post-quantum upgrade</span> <span class="badge <?= $pqCur === null ? 'soft' : ($pqCur['key'] === 'guard' ? 'warn' : 'ok') ?>"><?= h($pqCur === null ? 'Scheduled' : $pqCur['label']) ?></span></div>
+  <div class="card-b">
+    <?php if ($pqCur !== null): ?><p class="sub"><?= h($pqCur['desc']) ?></p><?php endif; ?>
+    <?php if ($pqNext !== null): ?>
+      <p class="sub"><b><?= h($pqNext['label']) ?></b> at block <?= commas($pqNext['height']) ?>: <?= commas($pqs['blocks_left']) ?> block<?= $pqs['blocks_left'] === 1 ? '' : 's' ?> left (~<?= h(gmdate('Y-m-d H:i', time() + $pqs['blocks_left'] * $net['spacing'])) ?> UTC). <span class="muted"><?= h($pqNext['desc']) ?></span></p>
+    <?php endif; ?>
+    <p class="muted sub">Activation <?= commas($pqs['stages'][1]['height']) ?> &middot; Phase A <?= commas($pqs['stages'][2]['height']) ?> &middot; classical switch-off <?= commas($pqs['stages'][3]['height']) ?></p>
+  </div>
+</div>
+<?php endif; ?>
 
 <?php if ($strip): ?>
 <div class="card">

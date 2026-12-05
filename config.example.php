@@ -1,8 +1,8 @@
 <?php
 // SPDX-License-Identifier: AGPL-3.0-or-later
 $network = getenv('BTCO_NETWORK') ?: 'mainnet';
-if (!in_array($network, ['mainnet', 'testnet'], true)) {
-    throw new RuntimeException('BTCO_NETWORK must be mainnet or testnet.');
+if (!in_array($network, ['mainnet', 'testnet', 'regtest'], true)) {
+    throw new RuntimeException('BTCO_NETWORK must be mainnet, testnet or regtest.');
 }
 return [
     'debug' => false,
@@ -27,7 +27,7 @@ return [
                 'tls' => false,
                 'timeout' => 3,
             ],
-            'mweb' => ['enabled' => true],
+            'mweb' => ['enabled' => $network !== 'regtest'],
         ],
     ],
 ];

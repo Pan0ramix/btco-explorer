@@ -38,11 +38,13 @@ $histPrice = ($confirmed && !empty($tx['status']['block_time']) && function_exis
 $rbf = false;
 $hasWitness = false;
 $hasTaproot = false;
+$hasPq = false;
 foreach ($tx['vin'] as $vi) {
     if (!empty($vi['is_coinbase'])) { continue; }
     if ((int) ($vi['sequence'] ?? 0xffffffff) < 0xfffffffe) { $rbf = true; }
     if (!empty($vi['witness'])) { $hasWitness = true; }
     if (($vi['prevout']['scriptpubkey_type'] ?? '') === 'v1_p2tr') { $hasTaproot = true; }
+    if (($vi['prevout']['scriptpubkey_type'] ?? '') === 'v2_p2mr') { $hasPq = true; }
 }
 // Mempool ancestry (CPFP / package fee-rate) for unconfirmed txs.
 $mentry = $confirmed ? null : lx_mempool_entry($net, $txid);
@@ -184,6 +186,7 @@ lx_head($net, [
         <?php foreach ([['SegWit', $hasWitness, 'ok'], ['Taproot', $hasTaproot, 'ok'], ['RBF', $rbf, 'warn']] as $ft): ?>
           <?php if ($ft[1]): ?><span class="badge <?= $ft[2] ?>"><?= $ft[0] ?></span><?php else: ?><span class="badge off" title="Not used by this transaction">no <?= $ft[0] ?></span><?php endif; ?>
         <?php endforeach; ?>
+        <?php if ($hasPq): ?><span class="badge ok" title="Spends a post-quantum (P2MR) output with an SLH-DSA signature">Post-quantum</span><?php endif; ?>
       </td></tr>
       <tr><th>Fee</th><td><?php if ($isCoinbase): ?>newly minted (coinbase)<?php else: ?>
         <?= lx_amount_el($net, (int) ($tx['fee'] ?? 0)) ?><?php if (($ff = lx_fiat_el((int) ($tx['fee'] ?? 0), $txPrice)) !== ''): ?> <span class="muted sub">&asymp; <?= $ff ?></span><?php endif; ?> <span class="badge soft"><?= h(number_format($feeRate, 2)) ?> sat/vB</span>
@@ -238,12 +241,19 @@ lx_head($net, [
               <span class="io-val"><?= ($vi['prevout'] ?? null) ? lx_amount_el($net, (int) $vi['prevout']['value'], false) : '?' ?></span>
             </div>
             <?php if (($vi['scriptsig'] ?? '') !== '' || !empty($vi['witness'])): ?>
+              <?php
+                // Post-quantum (SLH-DSA) witnesses are ~7.9 kB per input: show the size and
+                // truncate long items; the full data stays available from the raw hex link.
+                $wBytes = 0;
+                foreach ($vi['witness'] as $w) { $wBytes += intdiv(strlen($w), 2); }
+                $isPqIn = ($vi['prevout']['scriptpubkey_type'] ?? '') === 'v2_p2mr';
+              ?>
               <details class="io-script">
-                <summary>script</summary>
+                <summary>script<?php if ($wBytes > 0): ?> <span class="faint">&middot; witness <?= h(lx_size_str($wBytes, 'B')) ?></span><?php endif; ?></summary>
                 <?php if (($vi['scriptsig_asm'] ?? '') !== ''): ?><div class="mono break faint">scriptSig: <?= h($vi['scriptsig_asm']) ?></div><?php endif; ?>
                 <?php if (!empty($vi['witness'])): ?>
-                  <div class="faint">witness (<?= count($vi['witness']) ?> item<?= count($vi['witness']) === 1 ? '' : 's' ?>):</div>
-                  <?php foreach ($vi['witness'] as $wi => $w): ?><div class="mono break faint"><?= $wi ?>: <span class="wlen"><?= (int) (strlen($w) / 2) ?>B</span> <?= h($w) ?></div><?php endforeach; ?>
+                  <div class="faint">witness (<?= count($vi['witness']) ?> item<?= count($vi['witness']) === 1 ? '' : 's' ?>, <?= commas($wBytes) ?> B):</div>
+                  <?php foreach ($vi['witness'] as $wi => $w): $wl = intdiv(strlen($w), 2); ?><div class="mono break faint"><?= $wi ?>: <span class="wlen"><?= commas($wl) ?>B</span><?php if ($isPqIn && $wl === 7856): ?> <span class="badge soft">SLH-DSA signature</span><?php endif; ?> <?= $wl > 128 ? h(substr($w, 0, 64)) . '&hellip;' . h(substr($w, -16)) . ' <span class="muted">(truncated)</span>' : h($w) ?></div><?php endforeach; ?>
                 <?php endif; ?>
                 <?php if (($vi['prevout']['scriptpubkey_asm'] ?? '') !== ''): ?><div class="mono break faint">prevout: <?= h($vi['prevout']['scriptpubkey_asm']) ?></div><?php endif; ?>
               </details>

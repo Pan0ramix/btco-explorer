@@ -270,6 +270,9 @@ function lx_address_type(array $net, string $address): string
             if ($ver === 1 && strlen($prog) === 32) {
                 return 'v1_p2tr';
             }
+            if ($ver === 2 && strlen($prog) === 32) {
+                return 'v2_p2mr';   // BitcoinOil post-quantum output (BIP 360)
+            }
             return 'witness_v' . $ver;
         }
     }

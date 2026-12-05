@@ -12,6 +12,16 @@ The block detail page identifies native and AuxPoW blocks and shows the MWEB
 balance when the node reports one. The MWEB page follows the public peg boundary.
 MWEB addresses cannot be queried for balances or history.
 
+## Post-quantum upgrade
+
+The explorer shows post-quantum P2MR outputs (`OP_2 <32 bytes>`, bech32m addresses
+`btco1z…`, 64 characters) as "Post-quantum (P2MR)", serves their address pages, and
+truncates the 7,856-byte SLH-DSA signatures in input witnesses. When the node
+reports the `pq` deployments, the home and status pages show the current stage and
+the blocks left to the next one; the MWEB page notes the pause. ElectrumX indexes
+P2MR outputs by script hash without changes. Run the post-quantum release of
+BitcoinOil Core (not tagged yet) before PQHeight; see [DEPLOY.md](DEPLOY.md).
+
 The initial deployment uses Docker Compose on Linux with an existing local node.
 Each network needs its own ElectrumX database. The explorer is read-only and
 serves an initial subset of the upstream Esplora and mempool API.
@@ -33,3 +43,9 @@ The ElectrumX index was later synced on mainnet through block 157807. In 187 sam
 blocks, including those around 155000 and 157500, the block hashes and 323 transaction
 positions matched the node. The history of 302 output scripts and the balances of
 63 of them (including HogEx scripts) matched too. The explorer was not part of this run.
+
+The P2MR support was tested on a regtest chain of the post-quantum release candidate
+(`-pqheight=110 -pqphaseadelay=5 -pqecoffdelay=10`) through all three stages: PQ
+transactions, P2MR coinbases, address pages, ElectrumX balances and histories of P2MR
+scripts, and a reorg across the stage boundaries. Full blocks of PQ spends were not
+tested.

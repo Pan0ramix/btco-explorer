@@ -18,6 +18,16 @@ foreach ($nets as $n) {
     $r['items'][] = ['label' => 'Core RPC', 'ok' => !empty($h['rpc']['ok']), 'note' => !empty($h['rpc']['ok']) ? '#' . commas((int) $h['rpc']['height']) : 'unreachable'];
     $r['items'][] = ['label' => 'Electrum index', 'ok' => !empty($h['electrum']['ok']), 'note' => !empty($h['electrum']['ok']) ? 'reachable' : 'unreachable'];
     $r['items'][] = ['label' => 'Mempool', 'ok' => true, 'note' => commas((int) ($h['mempool'] ?? 0)) . ' tx'];
+    try {
+        $pqs = !empty($h['rpc']['ok']) ? lx_pq_schedule($n) : null;
+    } catch (Throwable $e) {
+        $pqs = null;
+    }
+    if ($pqs) {   // only once the node reports a PQHeight
+        $r['items'][] = ['label' => 'Post-quantum upgrade', 'ok' => true,
+            'note' => ($pqs['current'] === null ? 'scheduled' : $pqs['current']['label'])
+                . ($pqs['next'] !== null ? ' · ' . $pqs['next']['label'] . ' in ' . commas($pqs['blocks_left']) . ' blocks (#' . commas($pqs['next']['height']) . ')' : '')];
+    }
     if (lx_mweb_enabled($n)) {
         if (!empty($n['mweb']['index']['enabled'])) {
             $ready = lx_mweb_index_ready($n);

@@ -156,6 +156,7 @@ function lx_map_spk_type(string $coreType): string
         'witness_v0_keyhash'    => 'v0_p2wpkh',
         'witness_v0_scripthash' => 'v0_p2wsh',
         'witness_v1_taproot'    => 'v1_p2tr',
+        'witness_v2_p2mr'       => 'v2_p2mr',   // BitcoinOil post-quantum output (BIP 360)
         'witness_unknown'       => 'unknown',
         'nulldata'              => 'op_return',
         'multisig'              => 'multisig',
@@ -181,10 +182,15 @@ function lx_map_spk(array $spk, $value): array
     if ($addr === null && isset($spk['addresses']) && is_array($spk['addresses']) && count($spk['addresses']) === 1) {
         $addr = $spk['addresses'][0];
     }
+    $type = lx_map_spk_type($spk['type'] ?? 'nonstandard');
+    // A node without the post-quantum upgrade reports OP_2 <32 bytes> as witness_unknown.
+    if ($type === 'unknown' && preg_match('/^5220[0-9a-f]{64}$/', (string) ($spk['hex'] ?? ''))) {
+        $type = 'v2_p2mr';
+    }
     $out = [
         'scriptpubkey'      => $spk['hex'] ?? '',
         'scriptpubkey_asm'  => $spk['asm'] ?? '',
-        'scriptpubkey_type' => lx_map_spk_type($spk['type'] ?? 'nonstandard'),
+        'scriptpubkey_type' => $type,
     ];
     // Esplora omits scriptpubkey_address entirely when the script has no single decodable address
     // (op_return, bare multisig, p2pk, ...). Never null.
@@ -1686,8 +1692,7 @@ function lx_validate_address(array $net, string $address): array
     }
     $type = lx_address_type($net, $address);
     $isScript = in_array($type, ['p2sh', 'v0_p2wsh'], true);
-    $isWitness = strncmp($type, 'v0_', 3) === 0
-        || strncmp($type, 'v1_', 3) === 0
+    $isWitness = preg_match('/^v\d+_/', $type) === 1      // v0_p2wpkh .. v2_p2mr
         || strncmp($type, 'witness_v', 9) === 0;
     $out = [
         'isvalid'      => true,
@@ -1892,6 +1897,54 @@ function lx_supply_info(array $net): ?array
         'halving_eta'       => time() + $toHalving * $spacing,
         'halving_progress'  => $interval > 0 ? (($tip - $halvings * $interval) / $interval * 100) : 0.0,
     ];
+}
+
+/**
+ * Post-quantum upgrade schedule from getdeploymentinfo. The node lists the buried
+ * deployments pq, pq_phase_a and pq_ec_off only once a PQHeight is set; returns null
+ * otherwise (or when the node predates the upgrade). Each rule applies from the block
+ * at its height on. Cached ~20s.
+ */
+function lx_pq_schedule(array $net): ?array
+{
+    return cache_remember('pqsched:' . $net['slug'], 20, function () use ($net) {
+        $di = lx_rpc_soft($net, 'getdeploymentinfo');
+        $dep = is_array($di) ? ($di['deployments'] ?? []) : [];
+        foreach (['pq', 'pq_phase_a', 'pq_ec_off'] as $k) {
+            if (!isset($dep[$k]['height'])) {
+                return null;
+            }
+        }
+        $tip = (int) ($di['height'] ?? 0);
+        $pq = (int) $dep['pq']['height'];
+        $stages = [
+            ['key' => 'guard',   'height' => max(0, $pq - 720), 'label' => 'Guard window',
+             'desc' => 'No block may create a P2MR output yet.'],
+            ['key' => 'pq',      'height' => $pq, 'label' => 'Post-quantum active',
+             'desc' => 'P2MR (post-quantum) outputs are usable. MWEB is paused; MWEB coins may only leave to P2MR.'],
+            ['key' => 'phase_a', 'height' => (int) $dep['pq_phase_a']['height'], 'label' => 'Phase A',
+             'desc' => 'Every new output, the block reward included, must be P2MR.'],
+            ['key' => 'ec_off',  'height' => (int) $dep['pq_ec_off']['height'], 'label' => 'Classical signatures off',
+             'desc' => 'ECDSA and Schnorr spends are invalid. Coins not moved to P2MR are frozen.'],
+        ];
+        $cur = null;
+        $next = null;
+        foreach ($stages as $s) {
+            if ($s['height'] <= $tip) {
+                $cur = $s;
+            } elseif ($next === null) {
+                $next = $s;
+            }
+        }
+        return [
+            'tip'         => $tip,
+            'pq_height'   => $pq,
+            'stages'      => $stages,
+            'current'     => $cur,      // null: before the guard window
+            'next'        => $next,     // null: past the switch-off
+            'blocks_left' => $next !== null ? $next['height'] - $tip : 0,
+        ];
+    });
 }
 
 /**

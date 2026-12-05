@@ -121,6 +121,9 @@ function lx_rl_key_to_address(string $key, array $net): array
     if ($n === 34 && $b[0] === "\x51" && $b[1] === "\x20") {
         return [lx_segwit_encode($net['bech32'], 1, substr($b, 2, 32)), 'P2TR'];
     }
+    if ($n === 34 && $b[0] === "\x52" && $b[1] === "\x20") {
+        return [lx_segwit_encode($net['bech32'], 2, substr($b, 2, 32)), 'P2MR'];
+    }
     return ['', 'other'];
 }
 

@@ -43,6 +43,23 @@ lx_head($net, ['title' => 'MWEB - ' . $net['label'] . ' Explorer']);
   <code>config.php</code> to turn it on.</p>
 </div></div>
 <?php else: ?>
+<?php
+try {
+    $pqs = lx_pq_schedule($net);
+} catch (Throwable $e) {
+    $pqs = null;
+}
+$pqStage = $pqs['current']['key'] ?? null;
+if ($pqStage === 'pq' || $pqStage === 'phase_a' || $pqStage === 'ec_off'):
+?>
+<div class="card"><div class="card-b">
+  <?php if ($pqStage === 'ec_off'): ?>
+  <p><span class="badge bad">MWEB closed</span> Since block <?= commas($pqs['stages'][3]['height']) ?> the post-quantum switch-off is active: MWEB blocks must be empty and MWEB coins that were not moved out are frozen.</p>
+  <?php else: ?>
+  <p><span class="badge warn">MWEB paused</span> Since block <?= commas($pqs['pq_height']) ?> (post-quantum activation) there are no new peg-ins or MWEB outputs. MWEB coins may only leave by peg-out to a post-quantum (P2MR) address, until the switch-off at block <?= commas($pqs['stages'][3]['height']) ?>.</p>
+  <?php endif; ?>
+</div></div>
+<?php endif; ?>
 <?php if (!empty($net['mweb']['index']['enabled']) && !$idx): ?>
 <div class="note">The MWEB peg index is catching up; the peg history and charts below may be incomplete until it reaches the tip.</div>
 <?php endif; ?>

@@ -37,6 +37,13 @@ function lx_net_params(): array
             'mweb_activation' => 110,
             'genesis' => '00000000f130184486dad044d14fff1d39665f09551dfafccd5a8f938c05df57',
         ]),
+        // Local test chains only (for example the post-quantum regtest guide).
+        'btco-regtest' => array_replace($main, [
+            'slug' => 'btco-regtest', 'network' => 'regtest', 'label' => 'BitcoinOil Regtest',
+            'p2pkh' => 51, 'p2sh' => 50, 'bech32' => 'rbtco', 'mweb_hrp' => 'rbtcomweb',
+            'mweb_activation' => 0,
+            'genesis' => '1d58cac6acc090fa7089c03657b2368f6eb16dfc588f577de01394ae9ce75ab3',
+        ]),
     ];
 }
 

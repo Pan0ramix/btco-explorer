@@ -31,6 +31,23 @@ Blocks and transactions come directly from Core. To check the transition,
 compare the explorer's height, block hash, AuxPoW status and MWEB balance
 against `getblockhash` and `getblock <hash> 1` on the same node.
 
+## Before PQHeight (post-quantum upgrade)
+
+1. Upgrade the explorer node to the post-quantum release of BitcoinOil Core (not tagged
+   yet) before the guard window, 720 blocks before PQHeight. A node first started at or
+   after PQHeight needs `-reindex`. Older nodes report P2MR outputs as `witness_unknown`;
+   the explorer still labels them, but it shows the stage indicator only with the new node.
+2. Update this repository and rebuild the explorer (`docker compose up -d --build explorer`).
+   ElectrumX needs no update and no resync: it indexes P2MR outputs by script hash.
+3. After the upgrade, `getdeploymentinfo` lists `pq`, `pq_phase_a` and `pq_ec_off` once a
+   height is set. Check that the home page shows the post-quantum card.
+
+P2MR inputs are about 2,023 vB each. Payments to P2MR addresses broadcast through an
+upgraded node before PQHeight are refused with `p2mr-not-active`.
+
+To test against the regtest chain of the node test guide, set `BTCO_NETWORK=regtest`,
+point both RPC settings at the regtest node and use ElectrumX's `NET=regtest`.
+
 ## Public Electrum server
 
 This opens the index to wallets on TLS port 50002. Keep the node RPC private.

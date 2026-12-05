@@ -1280,6 +1280,7 @@ function lx_spk_label(string $type): string
         'v0_p2wpkh'            => 'P2WPKH',
         'v0_p2wsh'             => 'P2WSH',
         'v1_p2tr'              => 'P2TR',
+        'v2_p2mr'              => 'Post-quantum (P2MR)',
         'p2pkh'                => 'P2PKH',
         'p2sh'                 => 'P2SH',
         'p2pk'                 => 'P2PK',
