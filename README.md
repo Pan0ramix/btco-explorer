@@ -20,7 +20,8 @@ truncates the 7,856-byte SLH-DSA signatures in input witnesses. When the node
 reports the `pq` deployments, the home and status pages show the current stage and
 the blocks left to the next one; the MWEB page notes the pause. ElectrumX indexes
 P2MR outputs by script hash without changes. Run the post-quantum release of
-BitcoinOil Core (not tagged yet) before PQHeight; see [DEPLOY.md](DEPLOY.md).
+BitcoinOil Core v25.4.0 or later before block 164,280 (guard window; PQHeight is
+165,000); see [DEPLOY.md](DEPLOY.md).
 
 The initial deployment uses Docker Compose on Linux with an existing local node.
 Each network needs its own ElectrumX database. The explorer is read-only and
